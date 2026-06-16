@@ -1,0 +1,19 @@
+{
+    "type": "package",
+    "name": "canopy/album",
+    "summary": "Save a native image handle into the device photo gallery (MediaStore, scoped storage) — pixels stay native, only an opaque handle crosses into Canopy",
+    "license": "BSD-3-Clause",
+    "version": "1.0.0",
+    "exposed-modules": [
+        "Album"
+    ],
+    "canopy-version": "0.19.0 <= v < 0.20.0",
+    "dependencies": {
+        "canopy/core": "1.0.0 <= v < 2.0.0",
+        "canopy/json": "1.0.0 <= v < 2.0.0",
+        "canopy/native": "0.1.0 <= v < 1.0.0"
+    },
+    "test-dependencies": {
+        "canopy/test": "1.0.0 <= v < 3.0.0"
+    }
+}

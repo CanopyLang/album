@@ -1,0 +1,85 @@
+module Album exposing
+    ( Format(..)
+    , save
+    )
+
+{-| Save a native image into the device photo gallery — the `canopy/album` capability.
+
+Built on `canopy/native`'s `Native.Module`, `Album.save` takes an opaque native image
+handle (the same `Int` a `canopy/image` `ImageHandle` carries — see `Image.handleToInt`)
+and writes those pixels into the platform photo gallery. On Android that is `MediaStore`
+under `Pictures/<album>` with scoped storage (`RELATIVE_PATH` + `IS_PENDING` toggle); no
+`WRITE_EXTERNAL_STORAGE` permission is needed on API 29+. Pixels never cross the ABI —
+only the int handle goes out in `argsJson`; the host reads the blob from the shared
+`BlobRegistry` via the Bitmap bridge.
+
+It is a one-shot async `Cmd` — a `Task` over `Native.Module.call "Album"`, exactly like
+`Image.encodeToFile` is a `Task` over `Native.Module.call "Image"`. There is no
+`subscription`, so this is an ordinary module, not an `effect module`. The host module is
+`com.canopyhost.modules.AlbumModule` (Android) / the iOS `Album` `NativeModule`.
+
+    import Album
+    import Image
+    import Native.Module as NM
+
+    type Msg
+        = Saved (Result NM.Error String)
+
+    -- save a decoded/processed handle as a JPEG into Pictures/<album>:
+    Album.save (Image.handleToInt handle) Album.Jpeg Saved
+
+The `Task` resolves with the gallery `content://` uri of the saved item (a `String`).
+
+@docs Format
+@docs save
+
+-}
+
+import Json.Decode as Decode
+import Json.Encode as Encode
+import Native.Module as NM
+import Task
+
+
+{-| Output container the gallery item is encoded as. `Jpeg` for photos (smaller, lossy),
+`Png` for graphics with sharp edges / transparency. -}
+type Format
+    = Jpeg
+    | Png
+
+
+{-| Save the native image behind `handle` into the device photo gallery, under the named
+`album` sub-folder (Android: `Pictures/<album>` via `MediaStore`). Resolves with the saved
+item's gallery `content://` uri, or fails with an `NM.Error`. The handle is NOT consumed —
+release it yourself when done. `handle` is the raw int behind a `canopy/image` `ImageHandle`
+(`Image.handleToInt`).
+
+    Album.save "MyApp" (Image.handleToInt handle) Album.Jpeg Saved
+
+-}
+save : String -> Int -> Format -> (Result NM.Error String -> msg) -> Cmd msg
+save album handle format toMsg =
+    NM.call "Album"
+        "save"
+        (Encode.object
+            [ ( "album", Encode.string album )
+            , ( "image", Encode.int handle )
+            , ( "format", Encode.string (formatToString format) )
+            ]
+        )
+        (Decode.field "uri" Decode.string)
+        |> Task.attempt toMsg
+
+
+
+-- HELPERS
+
+
+formatToString : Format -> String
+formatToString format =
+    case format of
+        Jpeg ->
+            "jpeg"
+
+        Png ->
+            "png"
