@@ -17,7 +17,7 @@
 // add-only caveat below for why this is best-effort.
 //
 // CONSUMER discipline (mirrors AlbumModule.java): GET the image from the handle, save it, and do
-// NOT release the handle (the caller owns its lifetime via Image.release). Pixels never cross as
+// NOT release the handle (the caller owns its lifetime via Native.Blob.release). Pixels never cross as
 // JSON — only the int handle does.
 //
 // Permission: add-only Photo Library access (PHAccessLevelAddOnly) requires

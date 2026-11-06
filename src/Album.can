@@ -5,9 +5,9 @@ module Album exposing
 
 {-| Save a native image into the device photo gallery — the `canopy/album` capability.
 
-Built on `canopy/native`'s `Native.Module`, `Album.save` takes an opaque native image
-handle (the same `Int` a `canopy/image` `ImageHandle` carries — see `Image.handleToInt`)
-and writes those pixels into the platform photo gallery. On Android that is `MediaStore`
+Built on `canopy/native`'s `Native.Module`, `Album.save` takes a native image handle
+(`Native.Blob.Image`, the type every image producer returns: `Image.decode`, `Photos.pick`,
+`RestoreEngine.process`, …) and writes those pixels into the platform photo gallery. On Android that is `MediaStore`
 under `Pictures/<album>` with scoped storage (`RELATIVE_PATH` + `IS_PENDING` toggle); no
 `WRITE_EXTERNAL_STORAGE` permission is needed on API 29+. Pixels never cross the ABI —
 only the int handle goes out in `argsJson`; the host reads the blob from the shared
@@ -19,14 +19,13 @@ It is a one-shot async `Cmd` — a `Task` over `Native.Module.call "Album"`, exa
 `com.canopyhost.modules.AlbumModule` (Android) / the iOS `Album` `NativeModule`.
 
     import Album
-    import Image
     import Native.Module as NM
 
     type Msg
         = Saved (Result NM.Error String)
 
     -- save a decoded/processed handle as a JPEG into Pictures/<album>:
-    Album.save (Image.handleToInt handle) Album.Jpeg Saved
+    Album.save "MyApp" image Album.Jpeg Saved
 
 The `Task` resolves with the gallery `content://` uri of the saved item (a `String`).
 
@@ -37,6 +36,7 @@ The `Task` resolves with the gallery `content://` uri of the saved item (a `Stri
 
 import Json.Decode as Decode
 import Json.Encode as Encode
+import Native.Blob as Blob
 import Native.Module as NM
 import Task
 
@@ -48,22 +48,21 @@ type Format
     | Png
 
 
-{-| Save the native image behind `handle` into the device photo gallery, under the named
+{-| Save a native image into the device photo gallery, under the named
 `album` sub-folder (Android: `Pictures/<album>` via `MediaStore`). Resolves with the saved
-item's gallery `content://` uri, or fails with an `NM.Error`. The handle is NOT consumed —
-release it yourself when done. `handle` is the raw int behind a `canopy/image` `ImageHandle`
-(`Image.handleToInt`).
+item's gallery `content://` uri, or fails with an `NM.Error`. The image is NOT consumed —
+release it yourself (`Native.Blob.release`) when done.
 
-    Album.save "MyApp" (Image.handleToInt handle) Album.Jpeg Saved
+    Album.save "MyApp" image Album.Jpeg Saved
 
 -}
-save : String -> Int -> Format -> (Result NM.Error String -> msg) -> Cmd msg
-save album handle format toMsg =
+save : String -> Blob.Image -> Format -> (Result NM.Error String -> msg) -> Cmd msg
+save album image format toMsg =
     NM.call "Album"
         "save"
         (Encode.object
             [ ( "album", Encode.string album )
-            , ( "image", Encode.int handle )
+            , ( "image", Encode.int (Blob.toInt image) )
             , ( "format", Encode.string (formatToString format) )
             ]
         )
